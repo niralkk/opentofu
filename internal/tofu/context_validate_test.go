@@ -3379,3 +3379,30 @@ module "call" {
 		})
 	}
 }
+
+// TestContext2Validate_conditionalUnknownNumberRange is a regression test for
+// https://github.com/opentofu/opentofu/issues/4961, where a conditional whose
+// condition is unknown during validation and whose results are number values
+// with an unbounded refinement crashed inside cty.
+func TestContext2Validate_conditionalUnknownNumberRange(t *testing.T) {
+	m := testModuleInline(t, map[string]string{
+		"main.tf": `
+variable "flag" {
+  type    = bool
+  default = true
+}
+
+locals {
+  hour = var.flag ? 5 : 9
+}
+
+output "result" {
+  value = local.hour % 12 == 0 ? 12 : local.hour % 12
+}
+`,
+	})
+
+	ctx := testContext2(t, &ContextOpts{})
+	diags := ctx.Validate(context.Background(), m)
+	assertNoDiagnostics(t, diags)
+}
